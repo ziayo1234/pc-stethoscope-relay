@@ -50,7 +50,7 @@
     return {mean: Math.round(mean), sharp: Math.round(sharp), ok: !why.length, why: why};
   }
 
-  // 2) 본체 내부: 먼지(밝은 회색, 매끈함)와 갈색·검은 얼룩(탄 자국·샌 자국) 의심 칸
+  // 2) 본체 내부: 먼지(밝은 회색, 매끈함) 의심 칸
   function board(img) {
     var d = img.data, w = img.w, h = img.h, g = gray(img), C = Math.max(8, Math.round(Math.max(w, h) / 24));
     var gw = Math.floor(w / C), gh = Math.floor(h / C), cells = [], x, y;
@@ -63,25 +63,15 @@
       }
       r /= n; gg /= n; b /= n;
       var mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
-      cells.push({r: r, g: gg, b: b, l: l / n, sat: mx ? (mx - mn) / mx : 0, edge: e / n});
+      cells.push({l: l / n, sat: mx ? (mx - mn) / mx : 0, edge: e / n});
     }
     var M = median(cells.map(function (c) { return c.l; })), E = median(cells.map(function (c) { return c.edge; }));
-    var dark = M < 70;  // 검은 기판·어두운 사진은 탄 자국을 구별 못 함
-    var dust = new Uint8Array(cells.length), stain = new Uint8Array(cells.length);
-    cells.forEach(function (c, i) {
-      if (c.sat < 0.12 && c.l > 120 && c.l < 225 && c.l > M * 1.15 && c.edge < E * 0.8) dust[i] = 1;
-      var brown = c.r > c.g && c.g >= c.b && c.r - c.b > 25 && c.l < M * 0.75;
-      var burnt = c.l < M * 0.45 && c.r >= c.b;
-      if (!dark && (brown || burnt)) stain[i] = 1;
-    });
-    var boxes = [], take = function (mask, kind, label, minCells) {
-      return components(mask, gw, gh).filter(function (c) { return c.area >= minCells; })
-        .sort(function (a, b) { return b.area - a.area; }).slice(0, 5).map(function (c) {
-          boxes.push({kind: kind, label: label, x: c.x0 * C / w, y: c.y0 * C / h, w: (c.x1 - c.x0 + 1) * C / w, h: (c.y1 - c.y0 + 1) * C / h});
-          return c;
-        }).length;
-    };
-    return {dust: take(dust, "dust", "먼지?", 2), stain: take(stain, "stain", "얼룩·탄 자국?", 1), darkBoard: dark, boxes: boxes};
+    var dust = cells.map(function (c) { return c.sat < 0.12 && c.l > 120 && c.l < 225 && c.l > M * 1.15 && c.edge < E * 0.8 ? 1 : 0; });
+    var boxes = components(dust, gw, gh).filter(function (c) { return c.area >= 2; })
+      .sort(function (a, b) { return b.area - a.area; }).slice(0, 5).map(function (c) {
+        return {kind: "dust", label: "먼지?", x: c.x0 * C / w, y: c.y0 * C / h, w: (c.x1 - c.x0 + 1) * C / w, h: (c.y1 - c.y0 + 1) * C / h};
+      });
+    return {dust: boxes.length, boxes: boxes};
   }
 
   var api = {quality: quality, board: board};

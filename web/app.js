@@ -12,7 +12,7 @@
           ["gpu", "그래픽카드 보조전원 선이 빠져 있거나 그래픽카드 한쪽이 들려 있다", 1, true], ["fan", "CPU 쿨러 팬 선이 빠져 있다", 2, true], ["sata", "저장장치 선(데이터·전원)이 한쪽이라도 빠져 있다", 1, true]]]],
       crit: "메인보드나 전원 장치(파워) 손상이 의심됩니다. 전원을 연결하지 말고 수리점에 맡기세요. 이 상태로 켜면 다른 부품까지 망가질 수 있습니다."}
   };
-  var FOUND = {dust: "dust", stain: "burn"};  // 사진 분석 → 체크 항목
+  var FOUND = {dust: "dust"};  // 사진 분석 → 체크 항목
   var PHOTOS = [], photoSel = null, photoUser = {}, photoSeq = 0, touched = false;
   var LINK = null;
 
@@ -58,7 +58,7 @@
     return f;
   }
   function usable() { return PHOTOS.filter(function (p) { return p.state === "done" && p.q.ok; }); }
-  function total(used, k) { return used.reduce(function (a, p) { return a + p.r[k]; }, 0); }
+  function dustIn(used) { return used.reduce(function (a, p) { return a + p.r.dust; }, 0); }
   function renderPhotos() {
     var cur = PHOTOS.filter(function (p) { return p.id === photoSel; })[0] || PHOTOS[PHOTOS.length - 1];
     $("pgallery").innerHTML = PHOTOS.map(function (p) {
@@ -83,10 +83,9 @@
     if (!PHOTOS.length) return;
     out.push('<p class="muted">사진 ' + PHOTOS.length + "장 중 " + used.length + "장 분석" + (done.length > used.length ? " · " + (done.length - used.length) + "장은 다시 찍기" : "") + "</p>");
     if (used.length) {
-      var dark = used.some(function (p) { return p.r.darkBoard; }), dn = total(used, "dust"), sn = total(used, "stain");
-      out.push(dn + sn ? '<div class="verdict warn"><span class="head">의심되는 곳 ' + (dn + sn) + "곳</span><span>먼지 " + dn + " · 얼룩 " + sn + " · 직접 보고 맞으면 아래에서 체크</span></div>"
+      var dn = dustIn(used);
+      out.push(dn ? '<div class="verdict warn"><span class="head">먼지 의심 ' + dn + "곳</span><span>직접 보고 맞으면 아래에서 체크</span></div>"
         : '<div class="verdict ok"><span class="head">의심되는 곳 없음</span></div>');
-      if (dark) out.push('<p class="muted small">어두운 기판은 얼룩을 보지 않음</p>');
     }
     $("presult").innerHTML = out.join("");
   }
@@ -147,7 +146,7 @@
     var used = usable(), checked = {};
     if (!LINK) return;
     $("checks").querySelectorAll("input").forEach(function (c) { checked[c.dataset.id] = c.checked; });
-    var msg = {t: "result", type: "board", checked: checked, photos: PHOTOS.length, used: used.length, found: {dust: total(used, "dust"), stain: total(used, "stain")}};
+    var msg = {t: "result", type: "board", checked: checked, photos: PHOTOS.length, used: used.length, found: {dust: dustIn(used)}};
     var s = JSON.stringify(msg);
     if (sent === s) return;
     sent = s; send(msg);
