@@ -1,6 +1,5 @@
 # 연결 서버: 휴대폰 웹앱 파일 + PC·휴대폰 암호문 전달 (저장·기록 안 함)
 import gzip
-import hashlib
 import json
 import os
 import re
@@ -44,9 +43,9 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'sel
 @lru_cache(maxsize=len(FILES))
 def web_file(name, mtime):
     """복잡도: 시간·공간 O(파일 크기)"""
-    # (원본, gzip, ETag), 바뀐 시각이 같으면 다시 읽지 않음
+    # (원본, gzip), 바뀐 시각이 같으면 다시 읽지 않음
     raw = (WEB / name).read_bytes()
-    return raw, gzip.compress(raw, 6), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"'
+    return raw, gzip.compress(raw, 6)
 
 
 # 방마다 받는 쪽 우편함
@@ -195,17 +194,17 @@ class Handler(BaseHTTPRequestHandler):
         """복잡도: 시간 O(파일 크기 + 기다림), 공간 O(파일 크기)"""
         api = self._api()
         if api is None:
-            f = FILES.get(urlsplit(self.path).path)
+            path = urlsplit(self.path).path
+            f = FILES.get(path)
             try:
-                raw, packed, tag = web_file(f[0], (WEB / f[0]).stat().st_mtime_ns)
+                raw, packed = web_file(f[0], (WEB / f[0]).stat().st_mtime_ns)
             except (TypeError, OSError):
                 return self._json(404, {"error": "none"})
-            # 같은 파일이면 다시 안 보냄, 줄어들면 gzip
-            if self.headers.get("If-None-Match") == tag:
-                return self._send(304, b"", f[1], "no-cache", (("ETag", tag),))
+            # 큰 모델은 휴대폰에만 하루 보관(중간 서버는 안 둠), 줄어들면 gzip
+            cache = "private, max-age=86400" if path.startswith("/model/") else "no-cache"
             zipped = "gzip" in self.headers.get("Accept-Encoding", "") and len(packed) < len(raw) * 0.9
-            return self._send(200, packed if zipped else raw, f[1], "no-cache",
-                              (("ETag", tag), ("Vary", "Accept-Encoding")) + ((("Content-Encoding", "gzip"),) if zipped else ()))
+            return self._send(200, packed if zipped else raw, f[1], cache,
+                              (("Vary", "Accept-Encoding"),) + ((("Content-Encoding", "gzip"),) if zipped else ()))
         if not api:
             return
         room, box = api
