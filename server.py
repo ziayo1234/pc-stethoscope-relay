@@ -1,10 +1,13 @@
 # 연결 서버: 휴대폰 웹앱 파일 + PC·휴대폰 암호문 전달 (저장·기록 안 함)
+import gzip
+import hashlib
 import json
 import os
 import re
 import threading
 import time
 from collections import deque
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -27,9 +30,23 @@ FILES = {
     "/icon.svg": ("icon.svg", "image/svg+xml"),
     "/icon-192.png": ("icon-192.png", "image/png"),
     "/icon-512.png": ("icon-512.png", "image/png"),
+    "/model/parts.js": ("model/parts.js", "text/javascript; charset=utf-8"),
+    "/model/ort.wasm.min.mjs": ("model/ort.wasm.min.mjs", "text/javascript; charset=utf-8"),
+    "/model/ort-wasm-simd-threaded.mjs": ("model/ort-wasm-simd-threaded.mjs", "text/javascript; charset=utf-8"),
+    "/model/ort-wasm-simd-threaded.wasm": ("model/ort-wasm-simd-threaded.wasm", "application/wasm"),
+    "/model/parts.onnx": ("model/parts.onnx", "application/octet-stream"),
+    "/model/LICENSES.txt": ("model/LICENSES.txt", "text/plain; charset=utf-8"),
 }
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; "
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; "
        "connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+
+@lru_cache(maxsize=len(FILES))
+def web_file(name, mtime):
+    """복잡도: 시간·공간 O(파일 크기)"""
+    # (원본, gzip, ETag), 바뀐 시각이 같으면 다시 읽지 않음
+    raw = (WEB / name).read_bytes()
+    return raw, gzip.compress(raw, 6), '"' + hashlib.sha256(raw).hexdigest()[:20] + '"'
 
 
 # 방마다 받는 쪽 우편함
@@ -147,12 +164,12 @@ class Handler(BaseHTTPRequestHandler):
         fwd = self.headers.get("X-Forwarded-For")
         return fwd.split(",")[-1].strip() if fwd else self.client_address[0]
 
-    def _send(self, code, body, ctype="application/json", cache="no-store"):
+    def _send(self, code, body, ctype="application/json", cache="no-store", extra=()):
         """복잡도: 시간·공간 O(본문 크기)"""
         self.send_response(code)
         for k, v in (("Content-Type", ctype), ("Content-Length", str(len(body))), ("Cache-Control", cache),
                      ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"),
-                     ("Content-Security-Policy", CSP), ("Permissions-Policy", "camera=(self), microphone=(), geolocation=()")):
+                     ("Content-Security-Policy", CSP), ("Permissions-Policy", "camera=(self), microphone=(), geolocation=()"), *extra):
             self.send_header(k, v)
         if self.headers.get("X-Forwarded-Proto") == "https":
             self.send_header("Strict-Transport-Security", "max-age=31536000")
@@ -180,9 +197,15 @@ class Handler(BaseHTTPRequestHandler):
         if api is None:
             f = FILES.get(urlsplit(self.path).path)
             try:
-                return self._send(200, (WEB / f[0]).read_bytes(), f[1], "no-cache")
+                raw, packed, tag = web_file(f[0], (WEB / f[0]).stat().st_mtime_ns)
             except (TypeError, OSError):
                 return self._json(404, {"error": "none"})
+            # 같은 파일이면 다시 안 보냄, 줄어들면 gzip
+            if self.headers.get("If-None-Match") == tag:
+                return self._send(304, b"", f[1], "no-cache", (("ETag", tag),))
+            zipped = "gzip" in self.headers.get("Accept-Encoding", "") and len(packed) < len(raw) * 0.9
+            return self._send(200, packed if zipped else raw, f[1], "no-cache",
+                              (("ETag", tag), ("Vary", "Accept-Encoding")) + ((("Content-Encoding", "gzip"),) if zipped else ()))
         if not api:
             return
         room, box = api

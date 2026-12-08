@@ -1,0 +1,47 @@
+PC 청진기 휴대폰 사진 진단: 부품 찾기 오픈소스 라이선스
+
+사진은 이 휴대폰 안에서만 분석하고 밖으로 보내지 않습니다.
+아래 파일은 부품을 찾는 데 쓰는 실행기와 모델입니다.
+
+
+==== ONNX Runtime Web 1.31.1 ====
+ort.wasm.min.mjs, ort-wasm-simd-threaded.mjs, ort-wasm-simd-threaded.wasm
+
+MIT License
+
+Copyright (c) Microsoft Corporation
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+==== Ultralytics YOLO11 ====
+parts.onnx (YOLO11n로 학습한 부품 찾기 모델)
+
+Copyright (C) Ultralytics. GNU Affero General Public License v3.0 (AGPL-3.0).
+전문은 https://www.gnu.org/licenses/agpl-3.0.html 에 있습니다.
+
+
+==== PC Components v2 ====
+parts.onnx 학습 사진
+
+PC Components (pro-elect-4), Roboflow Universe.
+https://universe.roboflow.com/pro-elect-4-6fbgr/pc-components-mvkie
+Creative Commons Attribution 4.0 International (CC BY 4.0).
+https://creativecommons.org/licenses/by/4.0/
+학습에만 썼고 사진은 들어 있지 않습니다.
