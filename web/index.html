@@ -103,13 +103,8 @@ main{display:grid;gap:12px;padding:12px 16px calc(88px + env(safe-area-inset-bot
 .pthumb .px .ic{width:16px;height:16px}
 .tag{display:inline-flex;align-items:center;height:22px;padding:0 7px;border-radius:6px;background:var(--surface-2);color:var(--ink-2);font-size:12px;white-space:nowrap}
 .tag.crit{background:var(--crit-bg);color:var(--crit)} .tag.warn{background:var(--warn-bg);color:var(--warn)} .tag.ok{background:var(--ok-bg);color:var(--ok)}
-.pview{position:relative;justify-self:center;max-width:100%}
+.pview{justify-self:center;max-width:100%}
 .pview img{display:block;max-width:100%;max-height:60vh;border-radius:10px}
-.pboxes{position:absolute;inset:0;pointer-events:none}
-.pbox{position:absolute;border:2px solid var(--crit);border-radius:3px}
-.pbox.dust{border-color:var(--warn)}
-.pbox span{position:absolute;left:-2px;bottom:100%;margin-bottom:2px;padding:0 5px;border-radius:3px;background:var(--crit);color:#fff;font-size:11px;line-height:18px;white-space:nowrap}
-.pbox.dust span{background:var(--warn);color:var(--glyph)}
 
 /* 결과 */
 .verdict{display:grid;gap:4px;padding:14px 16px;border-radius:12px;background:var(--surface-2)}
@@ -155,7 +150,7 @@ main{display:grid;gap:12px;padding:12px 16px calc(88px + env(safe-area-inset-bot
   </div>
 
   <div class="pgallery" id="pgallery"></div>
-  <div class="pview" id="pview" hidden><img id="pviewImg" alt="고른 사진"><div class="pboxes" id="pboxes"></div></div>
+  <div class="pview" id="pview" hidden><img id="pviewImg" alt="고른 사진"></div>
 
   <section class="card" id="resultCard" hidden>
     <h2>사진 분석</h2>

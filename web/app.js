@@ -7,12 +7,11 @@
   // 항목: [id, 증상, 무게, 연결(결합) 문제인지]
   var CHECKS = {
     board: {
-      groups: [["손상", [["capacitor", "원통형 부품(콘덴서) 윗면이 볼록하거나 터졌다", 3], ["leak", "갈색 액체가 새어 나온 자국이 있다", 3], ["burn", "까맣게 그을린 부분이나 탄 냄새가 난다", 3], ["dust", "먼지가 팬 날개와 방열판을 덮고 있다", 1]]],
+      groups: [["손상", [["capacitor", "원통형 부품(콘덴서) 윗면이 볼록하거나 터졌다", 3], ["leak", "갈색 액체가 새어 나온 자국이 있다", 3], ["burn", "까맣게 그을린 부분이나 탄 냄새가 난다", 3]]],
         ["연결(결합)", [["ram", "램 양쪽 끝 걸쇠가 열려 있거나 램이 비스듬하다", 1, true], ["main", "메인보드의 넓은 전원선(24핀)이나 CPU 전원선(8핀)이 덜 꽂혀 있다", 1, true],
           ["gpu", "그래픽카드 보조전원 선이 빠져 있거나 그래픽카드 한쪽이 들려 있다", 1, true], ["fan", "CPU 쿨러 팬 선이 빠져 있다", 2, true], ["sata", "저장장치 선(데이터·전원)이 한쪽이라도 빠져 있다", 1, true]]]],
       crit: "메인보드나 전원 장치(파워) 손상이 의심됩니다. 전원을 연결하지 말고 수리점에 맡기세요. 이 상태로 켜면 다른 부품까지 망가질 수 있습니다."}
   };
-  var FOUND = {dust: "dust"};  // 사진 분석 → 체크 항목
   var PHOTOS = [], photoSel = null, photoUser = {}, photoSeq = 0, touched = false;
   var LINK = null;
 
@@ -31,7 +30,6 @@
       var ctx = c.getContext("2d"); ctx.drawImage(img, 0, 0, c.width, c.height);
       var px = {w: c.width, h: c.height, data: ctx.getImageData(0, 0, c.width, c.height).data};
       p.q = PhotoCheck.quality(px, Math.min(img.naturalWidth, img.naturalHeight));
-      p.r = p.q.ok ? PhotoCheck.board(px) : null;
       p.state = "done"; renderPhotos();
     };
     img.onerror = function () { p.state = "error"; renderPhotos(); };
@@ -48,17 +46,9 @@
   function photoBadge(p) {
     if (p.state === "wait") return ["", "분석 중"];
     if (p.state === "error") return ["crit", "열 수 없음"];
-    if (!p.q.ok) return ["warn", "판정 안 함"];
-    var n = p.r.boxes.length;
-    return n ? ["warn", "의심 " + n + "곳"] : ["ok", "찾은 것 없음"];
-  }
-  function photoFound() {
-    var f = {};
-    PHOTOS.forEach(function (p) { if (p.r) p.r.boxes.forEach(function (b) { f[FOUND[b.kind]] = (f[FOUND[b.kind]] || 0) + 1; }); });
-    return f;
+    return p.q.ok ? ["ok", "확인 가능"] : ["warn", "판정 안 함"];
   }
   function usable() { return PHOTOS.filter(function (p) { return p.state === "done" && p.q.ok; }); }
-  function dustIn(used) { return used.reduce(function (a, p) { return a + p.r.dust; }, 0); }
   function renderPhotos() {
     var cur = PHOTOS.filter(function (p) { return p.id === photoSel; })[0] || PHOTOS[PHOTOS.length - 1];
     $("pgallery").innerHTML = PHOTOS.map(function (p) {
@@ -68,13 +58,7 @@
         '<button class="px" type="button" data-del="' + p.id + '" aria-label="사진 빼기"><svg class="ic"><use href="#i-close"/></svg></button></div>';
     }).join("");
     $("pview").hidden = !cur;
-    if (cur) {
-      $("pviewImg").src = cur.url;
-      $("pboxes").innerHTML = ((cur.r && cur.r.boxes) || []).map(function (b) {
-        var w = Math.max(b.w, 0.02), h = Math.max(b.h, 0.02), x = b.x + b.w / 2 - w / 2, y = b.y + b.h / 2 - h / 2;  // 작은 상자도 보이게
-        return '<div class="pbox ' + b.kind + '" style="left:' + (x * 100).toFixed(2) + "%;top:" + (y * 100).toFixed(2) + "%;width:" + (w * 100).toFixed(2) + "%;height:" + (h * 100).toFixed(2) + '%"><span>' + esc(b.label) + "</span></div>";
-      }).join("");
-    }
+    if (cur) $("pviewImg").src = cur.url;
     renderPhotoResult(); renderChecks();
   }
   function renderPhotoResult() {
@@ -82,19 +66,13 @@
     $("resultCard").hidden = !PHOTOS.length;
     if (!PHOTOS.length) return;
     out.push('<p class="muted">사진 ' + PHOTOS.length + "장 중 " + used.length + "장 분석" + (done.length > used.length ? " · " + (done.length - used.length) + "장은 다시 찍기" : "") + "</p>");
-    if (used.length) {
-      var dn = dustIn(used);
-      out.push(dn ? '<div class="verdict warn"><span class="head">먼지 의심 ' + dn + "곳</span><span>직접 보고 맞으면 아래에서 체크</span></div>"
-        : '<div class="verdict ok"><span class="head">의심되는 곳 없음</span></div>');
-    }
+    if (used.length) out.push("<p>사진을 보며 아래에서 해당하는 증상을 체크하세요.</p>");
     $("presult").innerHTML = out.join("");
   }
   function renderChecks() {
-    var found = photoFound();
     $("checks").innerHTML = CHECKS.board.groups.map(function (g) {
       return "<h3>" + g[0] + "</h3>" + g[1].map(function (it) {
-        return '<label><input type="checkbox" data-id="' + it[0] + '" data-w="' + it[2] + '"' + (it[3] ? ' data-loose="1"' : "") + (photoUser[it[0]] ? " checked" : "") + "><span>" + esc(it[1]) +
-          (found[it[0]] ? '<span class="tag warn">사진에서 의심</span>' : "") + "</span></label>";
+        return '<label><input type="checkbox" data-id="' + it[0] + '" data-w="' + it[2] + '"' + (it[3] ? ' data-loose="1"' : "") + (photoUser[it[0]] ? " checked" : "") + "><span>" + esc(it[1]) + "</span></label>";
       }).join("");
     }).join("");
     photoCalc();
@@ -106,7 +84,6 @@
       (fan ? " CPU 쿨러 팬 선은 꼭 꽂고 켜세요." : "");
     if (score >= 3) { bx.className = "verdict crit"; bx.innerHTML = '<span class="head">위험</span><span>' + CHECKS.board.crit + "</span>" + (loose ? "<span>" + redo + "</span>" : ""); }
     else if (loose) { bx.className = "verdict warn"; bx.innerHTML = '<span class="head">다시 꽂기</span><span>' + redo + "</span>"; }
-    else if (score >= 1) { bx.className = "verdict warn"; bx.innerHTML = '<span class="head">점검 필요</span><span>당장 위험한 손상은 아닙니다. PC 청진기 진단 결과의 온도 항목과 함께 확인하세요.</span>'; }
     else { bx.className = "verdict ok"; bx.innerHTML = '<span class="head">이상 없음</span>'; }
     queueResult();
   }
@@ -146,7 +123,7 @@
     var used = usable(), checked = {};
     if (!LINK) return;
     $("checks").querySelectorAll("input").forEach(function (c) { checked[c.dataset.id] = c.checked; });
-    var msg = {t: "result", type: "board", checked: checked, photos: PHOTOS.length, used: used.length, found: {dust: dustIn(used)}};
+    var msg = {t: "result", type: "board", checked: checked, photos: PHOTOS.length, used: used.length};
     var s = JSON.stringify(msg);
     if (sent === s) return;
     sent = s; send(msg);
